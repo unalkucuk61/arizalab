@@ -1,15 +1,16 @@
-// ayarlar.js — Uygulamanın ayarları (her öğrenci KENDİ değerlerini yazar)
 const AYAR = {
-  // Firebase konsolunda Realtime Database > Data sayfasının üstündeki adres.
-  // Sonunda / OLMAYACAK.
   DB_URL: "https://agprog-251903066-default-rtdb.europe-west1.firebasedatabase.app",
-
-  // Bölüm C1'de doldurulacak: Proje ayarları > Genel > Web API Anahtarı
-  API_KEY: "",
-
-  ZAMAN_ASIMI_MS: 4000,   // cevabı en fazla 4 saniye bekle
-  DENEME_SAYISI: 3,       // başarısız isteği toplam 3 kez dene
-  BEKLEME_MS: 1000,       // ilk tekrar öncesi bekleme; her seferinde 2 katı
-  DUGUM: "arizalar"       // veritabanındaki düğüm adı
+  DUGUM: "arizalar",
+  API_KEY: "AIzaSyCBdsGLZRYKL-YEGky9zxYofCWfZneONMY",
+  ZAMAN_ASIMI_MS: 4000,
+  DENEME_SAYISI: 3,
+  BEKLEME_MS: 1000
 };
+```[cite: 4]
 
+### Yapacakların
+1. GitHub deponda (`unalkucuk61/arizalab`) `ayarlar.js` dosyasını aç, içeriğini silip yukarıdaki kodu yapıştır ve **Commit changes...** ile kaydet.
+2. Firebase konsolunda Authentication → **Sign-in method** bölümünden **Anonymous** girişini **Enable** yapıp kaydet.
+3. **Actions** sekmesinde yeşil tik (`✔`) çıktıktan sonra uygulamayı yenileyip `🟢 Canlı bağlı` durumunu kontrol et.
+
+Kaydedip yenilediğinde bağlantı durumu ne görünüyor?
