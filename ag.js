@@ -1,6 +1,8 @@
 // ag.js — AĞ KATMANI: uygulamanın buluta konuşan tek parçası
 // Ekran (ekran.js) HTTP bilmez; sadece bu dosyadaki fonksiyonları çağırır.
 
+const KIMLIK_URL = "https://identitytoolkit.googleapis.com/v1/accounts:signUp";
+
 class BulutHatasi extends Error {
   constructor(mesaj, kod) {
     super(mesaj);
@@ -20,9 +22,38 @@ function bekle(ms) {
   return new Promise(coz => setTimeout(coz, ms));
 }
 
-// ------------------------------------------------------- B1: adres üretimi
+// ---------------------------------------------------------------- C1: jeton
+async function jetonAl() {
+  let kayitli = null;
+  try { kayitli = JSON.parse(localStorage.getItem("jeton")); } catch (e) { kayitli = null; }
+  if (kayitli && kayitli.bitis > Date.now() + 60000) return kayitli.idToken;
+
+  let cevap;
+  try {
+    cevap = await fetch(`${KIMLIK_URL}?key=${AYAR.API_KEY}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ returnSecureToken: true })
+    });
+  } catch (e) {
+    throw new BulutaUlasilamadi("jeton alınamadı: ağ hatası (" + e.message + ")");
+  }
+  const j = await cevap.json();
+  if (!cevap.ok) throw new BulutHatasi("Jeton alınamadı: " + (j.error ? j.error.message : cevap.status), cevap.status);
+  localStorage.setItem("jeton", JSON.stringify({
+    idToken: j.idToken,
+    bitis: Date.now() + Number(j.expiresIn) * 1000
+  }));
+  return j.idToken;
+}
+
+// ------------------------------------------------------- C1: adres üretimi (jetonlu)
 async function adresYap(yol) {
-  return `${AYAR.DB_URL}/${yol}.json`;
+  let adres = `${AYAR.DB_URL}/${yol}.json`;
+  if (AYAR.API_KEY) {
+    adres += "?auth=" + encodeURIComponent(await jetonAl());
+  }
+  return adres;
 }
 
 // ------------------------------------------------- B9: tek kapı (tekrar denemeli)
@@ -56,11 +87,16 @@ async function istekGonder(yontem, yol, veri) {
   throw new BulutaUlasilamadi(`${AYAR.DENEME_SAYISI} denemede de cevap alınamadı: ${sonHata}`);
 }
 
-// ------------------------------------------------------- B2-B5 & B10: CRUD
+// ------------------------------------------------------- B2-B5 & B10 & C2b: CRUD
 async function arizaBildir(lab, cihaz, aciklama) {
   const kimlik = "ariza-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const kayit = { lab, cihaz, aciklama, durum: "acik", zaman: new Date().toISOString() };
-  await istekGonder("PUT", `${AYAR.DUGUM}/${kimlik}`, kayit);
+  try {
+    await istekGonder("PUT", `${AYAR.DUGUM}/${kimlik}`, kayit);
+  } catch (e) {
+    if (!(e instanceof BulutaUlasilamadi)) throw e;
+    kuyrugaEkle("PUT", `${AYAR.DUGUM}/${kimlik}`, kayit);
+  }
   return kimlik;
 }
 
@@ -74,4 +110,48 @@ async function durumGuncelle(kimlik, durum) {
 
 async function arizaSil(kimlik) {
   await istekGonder("DELETE", `${AYAR.DUGUM}/${kimlik}`);
+}
+
+// ------------------------------------------------- C2: çevrimdışı kuyruk
+function kuyrukOku() {
+  const ham = localStorage.getItem("kuyruk");
+  if (!ham) return [];
+  try {
+    const liste = JSON.parse(ham);
+    if (!Array.isArray(liste)) throw new Error("kuyruk bir liste değil");
+    return liste;
+  } catch (e) {
+    localStorage.setItem("kuyruk-bozuk-" + Date.now(), ham);
+    localStorage.removeItem("kuyruk");
+    console.error("Kuyruk okunamadı, kenara alındı:", e.message);
+    return [];
+  }
+}
+
+function kuyrukYaz(liste) {
+  localStorage.setItem("kuyruk", JSON.stringify(liste));
+}
+
+function kuyrugaEkle(yontem, yol, veri) {
+  const liste = kuyrukOku();
+  liste.push({ yontem, yol, veri });
+  kuyrukYaz(liste);
+}
+
+async function kuyruguBosalt() {
+  const liste = kuyrukOku();
+  let gonderilen = 0;
+  while (liste.length > 0) {
+    const is = liste[0];
+    try {
+      await istekGonder(is.yontem, is.yol, is.veri);
+    } catch (e) {
+      console.warn("Kuyruk durdu:", e.message);
+      break;
+    }
+    liste.shift();
+    kuyrukYaz(liste);
+    gonderilen++;
+  }
+  return gonderilen;
 }
