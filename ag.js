@@ -1,5 +1,5 @@
-// ag.js — AĞ KATMANI: uygulamanın buluta konuşan tek parçası
-// Ekran (ekran.js) HTTP bilmez; sadece bu dosyadaki fonksiyonları çağırır.
+
+BulutHatasi, BulutaUlasilamadi, bekle, adresYap  istekGonder
 
 class BulutHatasi extends Error {
   constructor(mesaj, kod) {
